@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve symlinks so ~/.local/bin/maildeck finds MailDeck.app cleanly
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+    DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+    SOURCE="$(readlink "$SOURCE")"
+    [[ "$SOURCE" != /* ]] && SOURCE="${DIR}/${SOURCE}"
+done
+SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+BIN="${ROOT_DIR}/MailDeck.app/Contents/MacOS/MailDeck"
+
+if [[ ! -x "$BIN" ]]; then
+    echo "错误：未找到 ${BIN}，请先运行 bash \"${ROOT_DIR}/scripts/build_app.sh\"" >&2
+    exit 1
+fi
+
+exec "$BIN" "$@"

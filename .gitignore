@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+MailDeck.app/
+.DS_Store
+*.eml
+*config*.json
+credentials.json
+accounts.json
+*.local.json
