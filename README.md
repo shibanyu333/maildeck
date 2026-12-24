@@ -43,6 +43,7 @@ internal/store/       Cross-platform 0600 local JSON storage
 internal/transfer/    Config export and multi-account bulk import
 internal/web/         Embedded 3-column Web UI and localhost API
 scripts/              Build, cross-compile, and macOS .app packager scripts
+ios/                  Native iOS SwiftUI app (XcodeGen + Keychain + anti-tracking)
 ```
 
 ---
