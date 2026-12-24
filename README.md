@@ -27,6 +27,9 @@ bash scripts/build_go.sh
 
 # 同时交叉编译 macOS (arm64/amd64)、Linux (amd64)、Windows (amd64)
 bash scripts/build_go.sh --all
+
+# 打包 macOS 独立桌面应用 MailDeck.app（内置 Go 核心 + 原生 WKWebView 窗口）
+bash scripts/package_mac_app.sh
 ```
 
 ## 使用
