@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>MailDeck 邮箱</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --panel: #ffffff;
+    --border: #d8dee4;
+    --text: #1f2328;
+    --muted: #656d76;
+    --accent: #2563eb;
+    --accent-soft: rgba(37, 99, 235, 0.11);
+    --warn: #d97706;
+    --warn-soft: rgba(217, 119, 6, 0.1);
+    --danger: #dc2626;
+    --danger-soft: rgba(220, 38, 38, 0.09);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1419;
+      --panel: #161b22;
+      --border: #2b3440;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header { height: 48px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+  header .brand { font-weight: 600; font-size: 14px; color: var(--accent); margin-right: 10px; }
+  header .spacer { flex: 1; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.danger { color: var(--danger); border-color: var(--danger); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  input, select, textarea { font: inherit; font-size: 13px; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 6px; padding: 6px 8px; width: 100%; }
+  main { flex: 1; display: grid; grid-template-columns: 220px 340px 1fr; min-height: 0; }
+  aside, section.list-pane, section.detail-pane { border-right: 1px solid var(--border); overflow: auto; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  section.detail-pane { border-right: none; }
+  .group-title { font-size: 11px; font-weight: 600; color: var(--muted); padding: 12px 12px 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .nav-item { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; cursor: pointer; font-size: 13px; border-radius: 6px; margin: 1px 6px; }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav-item .sub { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .search-bar { padding: 8px; border-bottom: 1px solid var(--border); display: flex; gap: 6px; }
+  .banner { padding: 7px 12px; font-size: 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; background: var(--accent-soft); }
+  .banner.warn { background: var(--warn-soft); color: var(--warn); }
+  .banner.err { background: var(--danger-soft); color: var(--danger); }
+  .banner .spacer { flex: 1; }
+  .msg-list { flex: 1; overflow: auto; }
+  .msg-row { padding: 10px 12px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; gap: 8px; }
+  .msg-row.active { background: var(--accent-soft); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; background: var(--accent); }
+  .dot.read { background: transparent; }
+  .msg-meta { flex: 1; min-width: 0; }
+  .msg-top { display: flex; justify-content: space-between; font-size: 13px; gap: 6px; }
+  .msg-top .sender { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msg-top .date { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+  .msg-subj { font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  .detail-head { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .detail-head h2 { margin: 0 0 8px; font-size: 17px; }
+  .detail-head .row { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .detail-actions { display: flex; gap: 6px; margin-top: 10px; }
+  .plain-body { flex: 1; overflow: auto; padding: 16px; white-space: pre-wrap; font-size: 14px; line-height: 1.65; }
+  iframe.html-frame { flex: 1; border: none; width: 100%; background: transparent; }
+  .empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; padding: 20px; text-align: center; }
+  footer { height: 28px; background: var(--panel); border-top: 1px solid var(--border); display: flex; align-items: center; padding: 0 12px; font-size: 11px; color: var(--muted); gap: 8px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .status-dot.err { background: var(--danger); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: center; justify-content: center; z-index: 20; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: 560px; max-width: 94vw; max-height: 90vh; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .modal h3 { margin: 0 0 4px; font-size: 16px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .note { font-size: 11px; color: var(--muted); }
+  .note.warn { color: var(--warn); }
+  .note.ok { color: var(--accent); }
+  .note.err { color: var(--danger); }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">MailDeck</span>
+  <button onclick="openAccountModal(null)">添加账号</button>
+  <span class="spacer"></span>
+  <button id="btnRefresh" onclick="loadMessages()">刷新</button>
+  <button onclick="openSettingsModal()">偏好设置</button>
+  <button class="primary" onclick="openComposeModal()">写邮件</button>
+</header>
+
+<main>
+  <aside>
+    <div class="group-title">邮箱账号</div>
+    <div id="accountList"></div>
+    <div class="group-title">文件夹</div>
+    <div id="folderList"></div>
+  </aside>
+
+  <section class="list-pane">
+    <form class="search-bar" onsubmit="event.preventDefault(); searchServer();">
+      <input id="searchInput" placeholder="搜索主题或发件人（回车搜全部）">
+      <button type="submit">搜全部</button>
+    </form>
+    <div id="listBanner" class="banner" style="display:none"></div>
+    <div id="msgList" class="msg-list"></div>
+  </section>
+
+  <section class="detail-pane" id="detailPane">
+    <div class="empty">选择一封邮件查看详情</div>
+  </section>
+</main>
+
+<footer>
+  <span id="statusDot" class="status-dot"></span>
+  <span id="statusText">就绪</span>
+  <span style="flex:1"></span>
+  <span id="serverHint"></span>
+</footer>
+
+<!-- Compose Modal -->
+<div class="modal-bg" id="composeModal">
+  <div class="modal">
+    <h3>写邮件</h3>
+    <div class="field"><label>发件人</label><select id="cFrom"></select></div>
+    <div class="field"><label>收件人（多个用逗号分隔）</label><input id="cTo" placeholder="user@example.com"></div>
+    <div class="field"><label>抄送（可选）</label><input id="cCc"></div>
+    <div class="field"><label>主题</label><input id="cSubj"></div>
+    <div class="field"><label>正文</label><textarea id="cBody" rows="9"></textarea></div>
+    <div id="composeNote" class="note"></div>
+    <div class="modal-foot">
+      <button onclick="closeModal('composeModal')">取消</button>
+      <button class="primary" onclick="sendMail()">发送</button>
+    </div>
+  </div>
+</div>
+
+<!-- Account Modal -->
+<div class="modal-bg" id="accountModal">
+  <div class="modal">
+    <h3 id="accModalTitle">添加邮箱账号</h3>
+    <div class="preset-bar" id="presetBar"></div>
+    <div class="grid-2">
+      <div class="field"><label>邮箱地址</label><input id="aEmail" placeholder="name@qq.com"></div>
+      <div class="field"><label>显示名称</label><input id="aName" placeholder="可选"></div>
+    </div>
+    <div class="field"><label>授权码 / 密码</label><input id="aPass" type="password" placeholder="QQ 邮箱请填 16 位授权码"></div>
+    <div id="aHint" class="note"></div>
+    <div class="grid-2">
+      <div class="field"><label>IMAP 服务器</label><input id="aImapHost"></div>
+      <div class="field"><label>IMAP 端口</label><input id="aImapPort" type="number"></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>SMTP 服务器</label><input id="aSmtpHost"></div>
+      <div class="field"><label>SMTP 端口 / 加密</label>
+        <div style="display:flex;gap:6px">
+          <input id="aSmtpPort" type="number" style="width:90px">
+          <select id="aSmtpSec"><option value="ssl">SSL/TLS</option><option value="starttls">STARTTLS</option></select>
+        </div>
+      </div>
+    </div>
+    <div id="accTestNote" class="note"></div>
+    <div class="modal-foot">
+      <button id="btnDeleteAcc" class="danger" style="margin-right:auto;display:none" onclick="deleteAccount()">删除账号</button>
+      <button onclick="testAccount()">测试连接</button>
+      <button onclick="closeModal('accountModal')">取消</button>
+      <button class="primary" onclick="saveAccount()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <h3>偏好设置</h3>
+    <div class="field">
+      <label><input type="checkbox" id="sPlain" style="width:auto;margin-right:6px">默认使用纯文本阅读邮件（防 HTML / 图片像素追踪）</label>
+    </div>
+    <div class="field">
+      <label>默认获取最近邮件数量</label>
+      <select id="sLimit">
+        <option value="20">最近 20 封</option>
+        <option value="35">最近 35 封</option>
+        <option value="50">最近 50 封</option>
+        <option value="100">最近 100 封</option>
+        <option value="200">最近 200 封</option>
+        <option value="300">最近 300 封</option>
+      </select>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
+    <div class="field">
+      <label>配置备份与批量导入多邮箱</label>
+      <label style="font-weight:400;margin:4px 0"><input type="checkbox" id="ePasswords" checked style="width:auto;margin-right:6px">导出时包含授权码/密码</label>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button onclick="exportConfig()">导出配置文件 (.json)</button>
+        <button onclick="document.getElementById('importFile').click()">导入 / 批量导入多邮箱</button>
+        <input id="importFile" type="file" accept=".json,.csv,.txt" style="display:none" onchange="importConfig(this)">
+      </div>
+      <div class="note" style="margin-top:6px">支持 MailDeck JSON、账号数组 JSON，以及「邮箱,授权码」「邮箱:授权码」「邮箱----授权码」CSV/TXT 批量导入。</div>
+      <div id="settingsNote" class="note"></div>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('settingsModal')">关闭</button>
+      <button class="primary" onclick="saveSettings()">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOKEN = "__MAILDECK_TOKEN__";
+let state = { accounts: [], presets: [], settings: { defaultPlainText: true, fetchLimit: 35 }, folders: [{ name: "INBOX", displayName: "收件箱" }], activeAccountId: null, activeFolder: "INBOX", messages: [], activeMsg: null, activeBody: null, plainMode: true, allowRemote: false, query: "", editingId: null, editingPreset: "qq" };
+
+async function api(path, opts = {}) {
+  opts.headers = Object.assign({ "X-MailDeck-Token": TOKEN }, opts.headers || {});
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "请求失败");
+  return data;
+}
+
+function setStatus(text, isErr = false) {
+  document.getElementById("statusText").textContent = text;
+  document.getElementById("statusDot").className = isErr ? "status-dot err" : "status-dot";
+}
+
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function init() {
+  const data = await api("/api/bootstrap");
+  state.accounts = data.accounts;
+  state.presets = data.presets;
+  state.settings = data.settings;
+  state.plainMode = data.settings.defaultPlainText;
+  if (!state.activeAccountId && state.accounts.length > 0) state.activeAccountId = state.accounts[0].id;
+  renderAccounts();
+  renderFolders();
+  if (state.activeAccountId) {
+    await loadFolders();
+    await loadMessages();
+  }
+}
+
+function renderAccounts() {
+  const el = document.getElementById("accountList");
+  el.innerHTML = state.accounts.length ? state.accounts.map(a =>
+    `<div class="nav-item ${a.id === state.activeAccountId ? 'active' : ''}" onclick="selectAccount('${a.id}')">
+       <div style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(a.displayName || a.email)}<div class="sub">${esc(a.email)}</div></div>
+       <button style="padding:2px 6px;font-size:11px" onclick="event.stopPropagation();openAccountModal('${a.id}')">编辑</button>
+     </div>`
+  ).join("") : `<div class="note" style="padding:8px 12px">尚未添加邮箱</div>`;
+  const active = state.accounts.find(a => a.id === state.activeAccountId);
+  document.getElementById("serverHint").textContent = active ? `${active.smtpHost}:${active.smtpPort} · ${active.imapHost}:${active.imapPort}` : "";
+}
+
+function renderFolders() {
+  document.getElementById("folderList").innerHTML = state.folders.map(f =>
+    `<div class="nav-item ${f.name === state.activeFolder ? 'active' : ''}" onclick="selectFolder('${esc(f.name)}')">${esc(f.displayName)}</div>`
+  ).join("");
+}
+
+async function selectAccount(id) {
+  state.activeAccountId = id;
+  state.activeFolder = "INBOX";
+  state.query = "";
+  document.getElementById("searchInput").value = "";
+  renderAccounts();
+  await loadFolders();
+  await loadMessages();
+}
+
+async function selectFolder(name) {
+  state.activeFolder = name;
+  state.query = "";
+  document.getElementById("searchInput").value = "";
+  renderFolders();
+  await loadMessages();
+}
+
+async function loadFolders() {
+  try {
+    const data = await api(`/api/folders?accountId=${encodeURIComponent(state.activeAccountId)}`);
+    state.folders = data.folders;
+    renderFolders();
+  } catch (e) {}
+}
+
+async function loadMessages(query = "") {
+  if (!state.activeAccountId) return;
+  state.query = query;
+  setStatus(query ? `正在服务器搜索「${query}」...` : "正在同步邮件...");
+  const banner = document.getElementById("listBanner");
+  try {
+    const q = query ? `&q=${encodeURIComponent(query)}` : "";
+    const data = await api(`/api/messages?accountId=${encodeURIComponent(state.activeAccountId)}&folder=${encodeURIComponent(state.activeFolder)}&limit=${state.settings.fetchLimit}${q}`);
+    state.messages = data.messages || [];
+    if (query) {
+      banner.style.display = "flex";
+      banner.className = "banner";
+      banner.innerHTML = `<span>搜索「${esc(query)}」匹配 ${data.total} 封</span><span class="spacer"></span><button style="padding:2px 6px;font-size:11px" onclick="clearSearch()">清除</button>`;
+      setStatus(`搜索「${query}」· 匹配 ${data.total} 封（显示最新 ${state.messages.length} 封）`);
+    } else {
+      banner.style.display = "none";
+      setStatus(`已同步 · 共 ${data.total} 封（显示最新 ${state.messages.length} 封）`);
+    }
+    renderMessages();
+  } catch (e) {
+    banner.style.display = "flex";
+    banner.className = "banner err";
+    banner.textContent = e.message;
+    setStatus("同步失败", true);
+  }
+}
+
+function searchServer() {
+  loadMessages(document.getElementById("searchInput").value.trim());
+}
+function clearSearch() {
+  document.getElementById("searchInput").value = "";
+  loadMessages("");
+}
+
+function renderMessages() {
+  const el = document.getElementById("msgList");
+  if (!state.messages.length) {
+    el.innerHTML = `<div class="empty">暂无邮件</div>`;
+    return;
+  }
+  el.innerHTML = state.messages.map(m =>
+    `<div class="msg-row ${state.activeMsg && state.activeMsg.uid === m.uid ? 'active' : ''}" onclick="openMessage('${esc(m.uid)}')">
+      <div class="dot ${m.isRead ? 'read' : ''}"></div>
+      <div class="msg-meta">
+        <div class="msg-top"><span class="sender"><strong>${esc(m.senderName)}</strong></span><span class="date">${esc(m.formattedDate)}</span></div>
+        <div class="msg-subj">${esc(m.subject)}</div>
+      </div>
+    </div>`
+  ).join("");
+}
+
+async function openMessage(uid, allowRemote = false) {
+  const msg = state.messages.find(m => m.uid === uid);
+  if (!msg) return;
+  msg.isRead = true;
+  state.activeMsg = msg;
+  if (!allowRemote) {
+    state.plainMode = state.settings.defaultPlainText;
+    state.allowRemote = false;
+  }
+  renderMessages();
+  const pane = document.getElementById("detailPane");
+  pane.innerHTML = `<div class="empty">正在读取邮件...</div>`;
+  try {
+    const body = await api(`/api/message?accountId=${encodeURIComponent(state.activeAccountId)}&folder=${encodeURIComponent(state.activeFolder)}&uid=${encodeURIComponent(uid)}&allowRemote=${allowRemote ? '1' : '0'}`);
+    state.activeBody = body;
+    renderDetail();
+  } catch (e) {
+    pane.innerHTML = `<div class="empty" style="color:var(--danger)">${esc(e.message)}</div>`;
+  }
+}
+
+function togglePlain() {
+  state.plainMode = !state.plainMode;
+  renderDetail();
+}
+function toggleRemote() {
+  state.allowRemote = !state.allowRemote;
+  openMessage(state.activeMsg.uid, state.allowRemote);
+}
+
+function renderDetail() {
+  const m = state.activeMsg, b = state.activeBody;
+  if (!m || !b) return;
+  const pane = document.getElementById("detailPane");
+  const hasHTML = Boolean(b.sanitizedHtml);
+  let privacyBar = "";
+  if (hasHTML && !state.plainMode && (b.blockedRemoteImages > 0 || b.strippedDangerousTags > 0 || state.allowRemote)) {
+    const txt = state.allowRemote
+      ? "已为此封临时允许加载远程图片（已禁用脚本与 Referer）"
+      : `隐私保护：拦截 ${b.blockedRemoteImages} 项远程图片${b.suspectedPixels > 0 ? `（含 ${b.suspectedPixels} 个疑似追踪像素）` : ""}${b.strippedDangerousTags > 0 ? `，移除 ${b.strippedDangerousTags} 个高风险标签` : ""}`;
+    privacyBar = `<div class="banner ${state.allowRemote ? 'warn' : ''}"><span>${esc(txt)}</span><span class="spacer"></span><button style="padding:2px 8px;font-size:11px" onclick="toggleRemote()">${state.allowRemote ? '重新拦截图片' : '仅此封显示远程图片'}</button></div>`;
+  }
+  const head = `<div class="detail-head">
+    <h2>${esc(m.subject)}</h2>
+    <div class="row">发件人：${esc(m.from)}</div>
+    ${m.to ? `<div class="row">收件人：${esc(m.to)}</div>` : ""}
+    <div class="row">时间：${esc(m.rawDate || m.formattedDate)}</div>
+    <div class="detail-actions">
+      ${hasHTML ? `<button onclick="togglePlain()">${state.plainMode ? '切换到 HTML（防追踪）' : '纯文本阅读'}</button>` : ""}
+      <button onclick="replyCurrent()">回复</button>
+    </div>
+  </div>`;
+  if (hasHTML && !state.plainMode) {
+    pane.innerHTML = head + privacyBar + `<iframe class="html-frame" sandbox="" referrerpolicy="no-referrer" id="htmlFrame"></iframe>`;
+    document.getElementById("htmlFrame").srcdoc = b.sanitizedHtml;
+  } else {
+    pane.innerHTML = head + `<div class="plain-body">${esc(b.plain || "(邮件无文本内容)")}</div>`;
+  }
+}
+
+function openComposeModal(prefill = {}) {
+  document.getElementById("cFrom").innerHTML = state.accounts.map(a => `<option value="${a.id}" ${a.id === state.activeAccountId ? 'selected' : ''}>${esc(a.displayName || a.email)} &lt;${esc(a.email)}&gt;</option>`).join("");
+  document.getElementById("cTo").value = prefill.to || "";
+  document.getElementById("cCc").value = "";
+  document.getElementById("cSubj").value = prefill.subject || "";
+  document.getElementById("cBody").value = prefill.body || "";
+  document.getElementById("composeNote").textContent = "";
+  document.getElementById("composeModal").classList.add("open");
+}
+function replyCurrent() {
+  if (!state.activeMsg) return;
+  const subj = state.activeMsg.subject.toLowerCase().startsWith("re:") ? state.activeMsg.subject : "Re: " + state.activeMsg.subject;
+  openComposeModal({ to: state.activeMsg.senderEmail, subject: subj, body: `\n\n---- 原始邮件 ----\n${state.activeMsg.from}\n\n${(state.activeBody?.plain || "").slice(0, 800)}` });
+}
+async function sendMail() {
+  const note = document.getElementById("composeNote");
+  note.textContent = "正在发送...";
+  note.className = "note";
+  try {
+    await api("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: document.getElementById("cFrom").value, to: document.getElementById("cTo").value, cc: document.getElementById("cCc").value, subject: document.getElementById("cSubj").value, body: document.getElementById("cBody").value }) });
+    closeModal("composeModal");
+    setStatus("邮件已发送");
+  } catch (e) {
+    note.textContent = "发送失败：" + e.message;
+    note.className = "note err";
+  }
+}
+
+function openAccountModal(id) {
+  state.editingId = id;
+  const acc = state.accounts.find(a => a.id === id);
+  document.getElementById("accModalTitle").textContent = acc ? "编辑邮箱账号" : "添加邮箱账号";
+  document.getElementById("btnDeleteAcc").style.display = acc ? "inline-block" : "none";
+  document.getElementById("accTestNote").textContent = "";
+  document.getElementById("presetBar").innerHTML = state.presets.map(p => `<button type="button" onclick="applyPreset('${p.id}')">${esc(p.displayName)}</button>`).join("");
+  if (acc) {
+    state.editingPreset = acc.provider;
+    document.getElementById("aEmail").value = acc.email;
+    document.getElementById("aName").value = acc.displayName || "";
+    document.getElementById("aPass").value = "";
+    document.getElementById("aImapHost").value = acc.imapHost;
+    document.getElementById("aImapPort").value = acc.imapPort;
+    document.getElementById("aSmtpHost").value = acc.smtpHost;
+    document.getElementById("aSmtpPort").value = acc.smtpPort;
+    document.getElementById("aSmtpSec").value = acc.smtpSecurity || "ssl";
+  } else {
+    applyPreset("qq");
+    document.getElementById("aEmail").value = "";
+    document.getElementById("aName").value = "";
+    document.getElementById("aPass").value = "";
+  }
+  document.getElementById("accountModal").classList.add("open");
+}
+function applyPreset(pid) {
+  const p = state.presets.find(x => x.id === pid);
+  if (!p) return;
+  state.editingPreset = p.id;
+  document.getElementById("aHint").textContent = p.authHint;
+  if (p.id !== "custom") {
+    document.getElementById("aImapHost").value = p.imapHost;
+    document.getElementById("aImapPort").value = p.imapPort;
+    document.getElementById("aSmtpHost").value = p.smtpHost;
+    document.getElementById("aSmtpPort").value = p.smtpPort;
+    document.getElementById("aSmtpSec").value = p.smtpSecurity;
+  }
+}
+function readAccForm() {
+  return {
+    id: state.editingId || "",
+    email: document.getElementById("aEmail").value.trim(),
+    displayName: document.getElementById("aName").value.trim(),
+    provider: state.editingPreset,
+    imapHost: document.getElementById("aImapHost").value.trim(),
+    imapPort: parseInt(document.getElementById("aImapPort").value, 10) || 993,
+    imapSecurity: "ssl",
+    smtpHost: document.getElementById("aSmtpHost").value.trim(),
+    smtpPort: parseInt(document.getElementById("aSmtpPort").value, 10) || 465,
+    smtpSecurity: document.getElementById("aSmtpSec").value
+  };
+}
+async function testAccount() {
+  const note = document.getElementById("accTestNote");
+  note.textContent = "正在测试 IMAP / SMTP 连接...";
+  note.className = "note";
+  try {
+    const res = await api("/api/accounts/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account: readAccForm(), password: document.getElementById("aPass").value }) });
+    note.textContent = res.message;
+    note.className = res.ok ? "note ok" : "note err";
+  } catch (e) {
+    note.textContent = e.message;
+    note.className = "note err";
+  }
+}
+async function saveAccount() {
+  try {
+    const res = await api("/api/accounts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account: readAccForm(), password: document.getElementById("aPass").value }) });
+    state.activeAccountId = res.account.id;
+    closeModal("accountModal");
+    await init();
+  } catch (e) {
+    const note = document.getElementById("accTestNote");
+    note.textContent = e.message;
+    note.className = "note err";
+  }
+}
+async function deleteAccount() {
+  if (!state.editingId) return;
+  await api("/api/accounts/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: state.editingId }) });
+  state.activeAccountId = null;
+  closeModal("accountModal");
+  await init();
+}
+
+function openSettingsModal() {
+  document.getElementById("sPlain").checked = state.settings.defaultPlainText;
+  document.getElementById("sLimit").value = String(state.settings.fetchLimit);
+  document.getElementById("settingsNote").textContent = "";
+  document.getElementById("settingsModal").classList.add("open");
+}
+async function saveSettings() {
+  const st = { defaultPlainText: document.getElementById("sPlain").checked, fetchLimit: parseInt(document.getElementById("sLimit").value, 10) || 35 };
+  state.settings = await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(st) });
+  state.plainMode = state.settings.defaultPlainText;
+  closeModal("settingsModal");
+  await loadMessages(state.query);
+}
+function exportConfig() {
+  const incPw = document.getElementById("ePasswords").checked ? "1" : "0";
+  window.location = `/api/export?token=${encodeURIComponent(TOKEN)}&passwords=${incPw}&settings=1`;
+}
+async function importConfig(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const note = document.getElementById("settingsNote");
+  try {
+    const text = await file.text();
+    const res = await api("/api/import", { method: "POST", body: text });
+    note.textContent = res.message;
+    note.className = "note ok";
+    await init();
+  } catch (e) {
+    note.textContent = e.message;
+    note.className = "note err";
+  }
+  input.value = "";
+}
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+init().catch(e => setStatus(e.message, true));
+</script>
+</body>
+</html>

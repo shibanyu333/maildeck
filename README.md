@@ -1,71 +1,49 @@
-# MailDeck 邮箱（macOS 原生应用）
+# MailDeck（Go 跨平台邮箱客户端 + CLI）
 
-基于 SwiftUI + Network.framework 构建的原生 macOS 邮箱客户端，支持多账号收发邮件。
+使用 Go 标准库编写的零外部依赖跨平台邮箱客户端，单二进制可执行文件，支持 **macOS / Linux / Windows**。
 
 ## 功能
 
-- **预设主流邮箱**：QQ 邮箱、QQ 企业邮、163 邮箱、126 邮箱、Gmail、Outlook、iCloud、阿里企业邮、飞书邮箱、自定义 SMTP/IMAP
-- **收信（IMAP SSL/TLS）**：拉取文件夹列表、同步收件箱最新邮件、解码 UTF-8 / GB18030 / GBK / Big5 / Quoted-Printable / Base64、支持 HTML 与纯文本切换、自动标记已读
+- **预设主流邮箱**：QQ 邮箱、QQ 企业邮、163、126、Gmail、Outlook、iCloud、阿里企业邮、飞书邮箱、自定义 SMTP/IMAP
+- **收发信协议**：纯 Go 实现 `IMAP (SSL/TLS 993)` 与 `SMTP (SSL/TLS 465 & STARTTLS 587)`，无需 `curl` 等外部依赖
 - **反追踪与隐私保护（默认开启）**：
-  - 默认拦截所有远程图片（含 1x1 追踪像素、`display:none` 隐藏图、CSS `background-image: url(...)`、`srcset`）
-  - 注入严格 `Content-Security-Policy` 并关闭 `WKWebView` JavaScript，移除 `<script>`、`<iframe>`、`<form>`、`<object>`、`<embed>`、`<link>`、`<meta http-equiv="refresh">`、`<svg>`、`on*` 事件与 `ping` 属性
-  - 顶部显示拦截数量与疑似追踪像素提示，支持「仅此封显示远程图片」
-  - 点击外部链接时自动剔除 `utm_*`、`fbclid`、`gclid`、`mc_eid`、`mkt_tok` 等常见追踪参数，并设置 `no-referrer`
-- **发信（SMTP SSL/TLS 与 STARTTLS）**：支持多收件人、抄送、回复、连接测试（独立测试 IMAP 与 SMTP）
-- **配置导出与多邮箱批量导入**：在「偏好设置（`⌘,`）」中支持导出完整 JSON 配置（可选是否包含授权码/密码及偏好设置，文件权限 `600`）；导入时支持 MailDeck JSON、账号数组 JSON 及「`邮箱,授权码` / `邮箱:授权码` / `邮箱----授权码`」CSV/TXT 批量导入，同邮箱自动合并更新，常见域名自动匹配 IMAP/SMTP 参数
-- **搜索**：支持列表即时本地筛选，按回车或点击「搜索全部邮件」走 IMAP 服务器全量搜索（支持英文和中文 UTF-8）
-- **凭据隔离**：项目源码与 `.app` 内**不保存任何授权码**；账号配置与授权码存储在 `~/Library/Application Support/MailDeck/`（目录权限 `700`，文件权限 `600`）
+  - 默认纯文本阅读邮件（可在偏好设置切换）
+  - HTML 模式下使用 `<iframe sandbox="" referrerpolicy="no-referrer">` 沙盒渲染 + 严格 `CSP`
+  - 自动拦截远程图片、1x1 追踪像素、CSS `background-image: url(...)`、`srcset`、`<script>`、`<iframe>`、`<form>`、`<svg>`、`on*` 事件与 `ping` 属性
+  - 顶部显示拦截统计与「仅此封显示远程图片」开关
+- **配置导出与多邮箱批量导入**：
+  - 导出完整 JSON（可选是否包含授权码/密码与偏好设置，文件权限 `600`）
+  - 导入支持 MailDeck JSON、账号数组 JSON 及「`邮箱,授权码` / `邮箱:授权码` / `邮箱----授权码`」CSV/TXT 批量导入，同邮箱自动合并更新
+- **跨平台数据目录**（自动复用已有配置，不保存在源码仓库中）：
+  - macOS：`~/Library/Application Support/MailDeck/`
+  - Linux：`~/.config/maildeck/`
+  - Windows：`%APPDATA%\MailDeck\`
 
-## 目录结构
-
-- `Sources/MailDeck/` — SwiftUI 应用源码与 IMAP/SMTP 协议实现
-- `scripts/build_app.sh` — 编译 release 并打包生成 `MailDeck.app`（含图标与本地签名）
-- `scripts/setup_qq.py` — 从桌面 `QQ邮箱授权码.md` 导入 QQ 邮箱配置到应用数据目录
-- `MailDeck.app` — 编译生成的 macOS 应用，可直接双击运行
-
-## 常用命令
+## 构建（含跨平台编译）
 
 ```bash
-# 构建并打包 MailDeck.app
-bash scripts/build_app.sh
+# 编译当前平台
+bash scripts/build_go.sh
 
-# 导入桌面 QQ邮箱授权码.md 中的账号配置
-python3 scripts/setup_qq.py
-
-# 启动应用
-open MailDeck.app
+# 同时交叉编译 macOS (arm64/amd64)、Linux (amd64)、Windows (amd64)
+bash scripts/build_go.sh --all
 ```
 
-## CLI 命令行调用
-
-打包后已支持无界面 CLI 调用（可软链到 `~/.local/bin/maildeck`）：
+## 使用
 
 ```bash
-# 查看已配置账号
-maildeck accounts --json
+# 启动本地 Web 界面（仅监听 127.0.0.1，带随机访问 Token，自动打开浏览器）
+maildeck
 
-# 查看最近邮件 / 服务器搜索（支持中文 UTF-8）
-maildeck list --limit 20
-maildeck search "验证码" --limit 20
-
-# 读取邮件正文（默认纯文本；--html 输出已清洗防追踪的 HTML）
-maildeck read <UID>
-maildeck read <UID> --html --json
-
-# 发送邮件
-maildeck send --to "target@example.com" --subject "测试" --body "你好"
-
-# 测试所有账号 IMAP / SMTP 连通性
-maildeck test
-
-# 导出 / 导入配置文件（支持 JSON、数组 JSON、CSV/TXT 批量导入）
-maildeck export ~/Desktop/maildeck-backup.json
-maildeck import ~/Desktop/maildeck-backup.json
+# CLI 命令
+maildeck accounts [--json]
+maildeck list [--account <邮箱>] [--folder <文件夹>] [--limit <数量>] [--json]
+maildeck search <关键词> [--account <邮箱>] [--folder <文件夹>] [--limit <数量>] [--json]
+maildeck read <UID> [--account <邮箱>] [--folder <文件夹>] [--html] [--json]
+maildeck send --to <收件人> [--cc <抄送>] --subject <主题> (--body <正文> | --body-file <文件>)
+maildeck test [--account <邮箱>]
+maildeck export <输出文件.json> [--no-passwords] [--no-settings]
+maildeck import <配置文件.json|csv|txt>
 ```
 
-## 快捷键
-
-- `⌘N`：写新邮件
-- `⌘R`：刷新当前文件夹
-- `⌘,`：偏好设置（默认纯文本、拉取数量、配置导入/导出）
-- `⇧⌘A`：添加邮箱账号
+> 注：早期 SwiftUI macOS 原生版保存在 git 历史提交 `fa118a3` 中，可随时查阅。
