@@ -11,3 +11,5 @@ ios/*.xcodeproj/project.xcworkspace/xcuserdata/
 credentials.json
 accounts.json
 *.local.json
+
+ios/
