@@ -78,6 +78,10 @@ func (s *Server) routes() http.Handler {
 
 func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if !isLocalHost(r.Host) {
+			writeErr(w, http.StatusForbidden, "禁止的 Host")
+			return
+		}
 		got := r.Header.Get("X-MailDeck-Token")
 		if got == "" {
 			got = r.URL.Query().Get("token")
@@ -88,6 +92,15 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
+}
+
+func isLocalHost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	host = strings.Trim(strings.ToLower(host), "[]")
+	return host == "127.0.0.1" || host == "localhost" || host == "::1"
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -320,7 +333,9 @@ func (s *Server) handleMessageBody(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 502, err.Error())
 		return
 	}
-	_ = c.MarkRead(folder, uid)
+	if !allowRemote {
+		_ = c.MarkRead(folder, uid)
+	}
 
 	san := privacy.SanitizeHTML(rawHTML, !allowRemote)
 	doc := ""

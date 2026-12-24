@@ -39,6 +39,8 @@ var (
 	reBGAttr    = regexp.MustCompile(`(?i)\s+background\s*=\s*(?:"(?:https?:|//)[^"]*"|'(?:https?:|//)[^']*'|(?:https?:|//)[^\s>]+)`)
 	reSrcset    = regexp.MustCompile(`(?i)\s+srcset\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)`)
 	reImgTag    = regexp.MustCompile(`(?is)<img\b[^>]*>`)
+	reAnchorTag = regexp.MustCompile(`(?is)<a\b[^>]*>`)
+	reHrefAttr  = regexp.MustCompile(`(?i)\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`)
 )
 
 var trackingParams = map[string]bool{
@@ -106,6 +108,9 @@ func SanitizeHTML(html string, blockRemoteImages bool) SanitizeResult {
 		})
 	}
 
+	// Rewrite <a> links to strip known tracking query params and open safely.
+	res = reAnchorTag.ReplaceAllStringFunc(res, cleanAnchorTag)
+
 	return SanitizeResult{
 		SanitizedHTML:         res,
 		BlockedRemoteImages:   blocked,
@@ -142,6 +147,34 @@ func CleanTrackingURL(rawURL string) string {
 	}
 	u.RawQuery = q.Encode()
 	return u.String()
+}
+
+func cleanAnchorTag(tag string) string {
+	loc := reHrefAttr.FindStringSubmatchIndex(tag)
+	if len(loc) < 8 {
+		return tag
+	}
+	rawHref := ""
+	for g := 1; g <= 3; g++ {
+		if loc[2*g] >= 0 && loc[2*g+1] >= 0 {
+			rawHref = tag[loc[2*g]:loc[2*g+1]]
+			break
+		}
+	}
+	lower := strings.ToLower(strings.TrimSpace(rawHref))
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		return tag
+	}
+	cleaned := CleanTrackingURL(rawHref)
+	rebuilt := tag[:loc[0]] + `href="` + strings.ReplaceAll(cleaned, `"`, `&quot;`) + `"` + tag[loc[1]:]
+	lowerRebuilt := strings.ToLower(rebuilt)
+	if !strings.Contains(lowerRebuilt, "target=") {
+		rebuilt = strings.TrimSuffix(rebuilt, ">") + ` target="_blank">`
+	}
+	if !strings.Contains(lowerRebuilt, "rel=") {
+		rebuilt = strings.TrimSuffix(rebuilt, ">") + ` rel="noopener noreferrer">`
+	}
+	return rebuilt
 }
 
 func extractAttr(tag, name string) string {

@@ -110,7 +110,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     private func showError(_ message: String) {
-        let html = "<html><body style='font-family:-apple-system;padding:32px;color:#dc2626;'><h3>MailDeck 启动失败</h3><p>\(message)</p></body></html>"
+        let escaped = message
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+        let html = "<html><body style='font-family:-apple-system;padding:32px;color:#dc2626;'><h3>MailDeck 启动失败</h3><p>\(escaped)</p></body></html>"
         webView.loadHTMLString(html, baseURL: nil)
     }
 
