@@ -156,14 +156,20 @@ type MessageBody struct {
 }
 
 type Settings struct {
-	DefaultPlainText bool `json:"defaultPlainText"`
-	FetchLimit       int  `json:"fetchLimit"`
+	DefaultPlainText     bool `json:"defaultPlainText"`
+	FetchLimit           int  `json:"fetchLimit"`
+	NotificationsEnabled bool `json:"notificationsEnabled"`
+	NotificationSound    bool `json:"notificationSound"`
+	CheckIntervalMinutes int  `json:"checkIntervalMinutes"`
 }
 
 func DefaultSettings() Settings {
 	return Settings{
-		DefaultPlainText: true,
-		FetchLimit:       35,
+		DefaultPlainText:     true,
+		FetchLimit:           35,
+		NotificationsEnabled: false,
+		NotificationSound:    true,
+		CheckIntervalMinutes: 5,
 	}
 }
 

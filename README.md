@@ -22,6 +22,8 @@ Built with the Go standard library only—fast builds, single-binary distributio
 - **Config Backup & Bulk Multi-Account Import**
   - Export JSON backups (optionally including passwords/auth codes and preferences) written with `0600` permissions.
   - Import full MailDeck JSON bundles, plain JSON account arrays, or delimited CSV/TXT lists (`email,auth_code`, `email,name,auth_code`, `email:auth_code`, `email----auth_code`). Duplicate emails are merged cleanly, and common domains auto-detect IMAP/SMTP settings.
+- **Desktop New-Mail Notifications**
+  - Configurable polling interval (`1` / `5` / `15` / `30` min or manual) with native OS notifications (`osascript` on macOS, `notify-send` on Linux, toast on Windows) showing sender & subject only, plus a test notification button.
 - **Local Web UI + Headless CLI + macOS Desktop App**
   - Local HTTP server binds strictly to `127.0.0.1` with a random per-launch access token and `Host` header check.
   - Header-based token export (no session token leaked in download URLs).

@@ -13,9 +13,12 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/shibanyu333/maildeck/internal/imap"
 	"github.com/shibanyu333/maildeck/internal/models"
+	"github.com/shibanyu333/maildeck/internal/notify"
 	"github.com/shibanyu333/maildeck/internal/privacy"
 	"github.com/shibanyu333/maildeck/internal/smtp"
 	"github.com/shibanyu333/maildeck/internal/store"
@@ -26,8 +29,10 @@ import (
 var staticFS embed.FS
 
 type Server struct {
-	store *store.Store
-	token string
+	store   *store.Store
+	token   string
+	uidMu   sync.Mutex
+	lastUID map[string]int
 }
 
 func Serve(st *store.Store, addr string, openBrowser bool) error {
@@ -35,7 +40,12 @@ func Serve(st *store.Store, addr string, openBrowser bool) error {
 	_, _ = rand.Read(tb[:])
 	token := hex.EncodeToString(tb[:])
 
-	s := &Server{store: st, token: token}
+	s := &Server{
+		store:   st,
+		token:   token,
+		lastUID: map[string]int{},
+	}
+	go s.runReminderPoller()
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("监听 %s 失败：%w", addr, err)
@@ -71,6 +81,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("/api/message", s.auth(s.handleMessageBody))
 	mux.HandleFunc("/api/send", s.auth(s.handleSend))
 	mux.HandleFunc("/api/settings", s.auth(s.handleSettings))
+	mux.HandleFunc("/api/notify/test", s.auth(s.handleTestNotify))
 	mux.HandleFunc("/api/export", s.auth(s.handleExport))
 	mux.HandleFunc("/api/import", s.auth(s.handleImport))
 	return mux
@@ -395,6 +406,78 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, st)
+}
+
+func (s *Server) handleTestNotify(w http.ResponseWriter, r *http.Request) {
+	st := s.store.LoadSettings()
+	if err := notify.Send("MailDeck 新邮件提醒", "桌面通知已启用，收到新邮件时会在这里提醒你。", st.NotificationSound); err != nil {
+		writeErr(w, 500, "发送测试通知失败："+err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true})
+}
+
+func (s *Server) runReminderPoller() {
+	for {
+		st := s.store.LoadSettings()
+		interval := st.CheckIntervalMinutes
+		if !st.NotificationsEnabled || interval <= 0 {
+			time.Sleep(15 * time.Second)
+			continue
+		}
+		s.checkNewMailOnce(st)
+		time.Sleep(time.Duration(interval) * time.Minute)
+	}
+}
+
+func (s *Server) checkNewMailOnce(st models.Settings) {
+	accounts, err := s.store.LoadAccounts()
+	if err != nil {
+		return
+	}
+	for _, acc := range accounts {
+		pw, err := s.store.Password(acc.ID)
+		if err != nil || pw == "" {
+			continue
+		}
+		c, err := imap.ConnectAndLogin(acc, pw)
+		if err != nil {
+			continue
+		}
+		msgs, _, err := c.FetchRecent(acc, "INBOX", 15)
+		c.Logout()
+		if err != nil || len(msgs) == 0 {
+			continue
+		}
+		maxUID := 0
+		for _, m := range msgs {
+			if u, err := strconv.Atoi(m.UID); err == nil && u > maxUID {
+				maxUID = u
+			}
+		}
+		if maxUID == 0 {
+			continue
+		}
+		s.uidMu.Lock()
+		prev := s.lastUID[acc.ID]
+		s.lastUID[acc.ID] = maxUID
+		s.uidMu.Unlock()
+		if prev == 0 || maxUID <= prev {
+			continue
+		}
+		sent := 0
+		for _, m := range msgs {
+			u, err := strconv.Atoi(m.UID)
+			if err != nil || u <= prev || m.IsRead {
+				continue
+			}
+			_ = notify.Send(m.SenderName, m.Subject, st.NotificationSound)
+			sent++
+			if sent >= 3 {
+				break
+			}
+		}
+	}
 }
 
 func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {

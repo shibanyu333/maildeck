@@ -201,6 +201,22 @@
     </div>
     <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
     <div class="field">
+      <label>新邮件桌面提醒</label>
+      <label style="font-weight:400;margin:4px 0"><input type="checkbox" id="sNotif" style="width:auto;margin-right:6px">开启新邮件通知提醒（仅显示发件人与主题）</label>
+      <label style="font-weight:400;margin:4px 0"><input type="checkbox" id="sNotifSound" checked style="width:auto;margin-right:6px">播放提醒声音</label>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+        <select id="sInterval" style="width:160px">
+          <option value="1">每 1 分钟检查</option>
+          <option value="5">每 5 分钟检查</option>
+          <option value="15">每 15 分钟检查</option>
+          <option value="30">每 30 分钟检查</option>
+          <option value="0">仅手动刷新</option>
+        </select>
+        <button type="button" onclick="testNotify()">发送测试提醒</button>
+      </div>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
+    <div class="field">
       <label>配置备份与批量导入多邮箱</label>
       <label style="font-weight:400;margin:4px 0"><input type="checkbox" id="ePasswords" checked style="width:auto;margin-right:6px">导出时包含授权码/密码</label>
       <div style="display:flex;gap:8px;margin-top:6px">
@@ -526,15 +542,35 @@ async function deleteAccount() {
 function openSettingsModal() {
   document.getElementById("sPlain").checked = state.settings.defaultPlainText;
   document.getElementById("sLimit").value = String(state.settings.fetchLimit);
+  document.getElementById("sNotif").checked = Boolean(state.settings.notificationsEnabled);
+  document.getElementById("sNotifSound").checked = state.settings.notificationSound !== false;
+  document.getElementById("sInterval").value = String(state.settings.checkIntervalMinutes ?? 5);
   document.getElementById("settingsNote").textContent = "";
   document.getElementById("settingsModal").classList.add("open");
 }
 async function saveSettings() {
-  const st = { defaultPlainText: document.getElementById("sPlain").checked, fetchLimit: parseInt(document.getElementById("sLimit").value, 10) || 35 };
+  const st = {
+    defaultPlainText: document.getElementById("sPlain").checked,
+    fetchLimit: parseInt(document.getElementById("sLimit").value, 10) || 35,
+    notificationsEnabled: document.getElementById("sNotif").checked,
+    notificationSound: document.getElementById("sNotifSound").checked,
+    checkIntervalMinutes: parseInt(document.getElementById("sInterval").value, 10) || 0
+  };
   state.settings = await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(st) });
   state.plainMode = state.settings.defaultPlainText;
   closeModal("settingsModal");
   await loadMessages(state.query);
+}
+async function testNotify() {
+  const note = document.getElementById("settingsNote");
+  try {
+    await api("/api/notify/test", { method: "POST" });
+    note.textContent = "已发送测试通知，请查看系统右上角提醒。";
+    note.className = "note ok";
+  } catch (e) {
+    note.textContent = e.message;
+    note.className = "note err";
+  }
 }
 async function exportConfig() {
   const incPw = document.getElementById("ePasswords").checked ? "1" : "0";
