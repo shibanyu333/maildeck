@@ -140,37 +140,84 @@ type MessageSummary struct {
 	FormattedDate  string `json:"formattedDate"`
 	UnixDate       int64  `json:"unixDate"`
 	IsRead         bool   `json:"isRead"`
+	Code           string `json:"code,omitempty"`
+}
+
+type Highlight struct {
+	Kind     string `json:"kind"`
+	Label    string `json:"label"`
+	Value    string `json:"value"`
+	Detail   string `json:"detail,omitempty"`
+	Priority int    `json:"priority"`
+}
+
+type Reminder struct {
+	ID          string `json:"id"`
+	AccountID   string `json:"accountId"`
+	AccountMail string `json:"accountEmail,omitempty"`
+	Folder      string `json:"folder"`
+	UID         string `json:"uid"`
+	SenderName  string `json:"senderName"`
+	Subject     string `json:"subject"`
+	Kind        string `json:"kind"`
+	Label       string `json:"label"`
+	Value       string `json:"value"`
+	Detail      string `json:"detail,omitempty"`
+	Priority    int    `json:"priority"`
+	CreatedAt   int64  `json:"createdAt"`
+	Done        bool   `json:"done"`
 }
 
 type MessageBody struct {
-	AccountID             string `json:"accountId"`
-	AccountEmail          string `json:"accountEmail"`
-	Folder                string `json:"folder"`
-	UID                   string `json:"uid"`
-	Plain                 string `json:"plain"`
-	HTML                  string `json:"html,omitempty"`
-	SanitizedHTML         string `json:"sanitizedHtml,omitempty"`
-	BlockedRemoteImages   int    `json:"blockedRemoteImages"`
-	SuspectedPixels       int    `json:"suspectedPixels"`
-	StrippedDangerousTags int    `json:"strippedDangerousTags"`
+	AccountID             string      `json:"accountId"`
+	AccountEmail          string      `json:"accountEmail"`
+	Folder                string      `json:"folder"`
+	UID                   string      `json:"uid"`
+	Plain                 string      `json:"plain"`
+	HTML                  string      `json:"html,omitempty"`
+	SanitizedHTML         string      `json:"sanitizedHtml,omitempty"`
+	BlockedRemoteImages   int         `json:"blockedRemoteImages"`
+	SuspectedPixels       int         `json:"suspectedPixels"`
+	StrippedDangerousTags int         `json:"strippedDangerousTags"`
+	Highlights            []Highlight `json:"highlights,omitempty"`
+	Cached                bool        `json:"cached,omitempty"`
 }
 
 type Settings struct {
-	DefaultPlainText     bool `json:"defaultPlainText"`
-	FetchLimit           int  `json:"fetchLimit"`
-	NotificationsEnabled bool `json:"notificationsEnabled"`
-	NotificationSound    bool `json:"notificationSound"`
-	CheckIntervalMinutes int  `json:"checkIntervalMinutes"`
+	DefaultPlainText     bool   `json:"defaultPlainText"`
+	FetchLimit           int    `json:"fetchLimit"`
+	NotificationsEnabled bool   `json:"notificationsEnabled"`
+	NotificationSound    bool   `json:"notificationSound"`
+	CheckIntervalMinutes int    `json:"checkIntervalMinutes"`
+	CheckIntervalSeconds int    `json:"checkIntervalSeconds"`
+	AutoExtractReminders bool   `json:"autoExtractReminders"`
+	TranslateTargetLang  string `json:"translateTargetLang"`
+	TranslateAPIBase     string `json:"translateApiBase,omitempty"`
+	TranslateAPIKey      string `json:"translateApiKey,omitempty"`
+	TranslateModel       string `json:"translateModel,omitempty"`
 }
 
 func DefaultSettings() Settings {
 	return Settings{
 		DefaultPlainText:     true,
 		FetchLimit:           35,
-		NotificationsEnabled: false,
+		NotificationsEnabled: true,
 		NotificationSound:    true,
-		CheckIntervalMinutes: 5,
+		CheckIntervalMinutes: 1,
+		CheckIntervalSeconds: 15,
+		AutoExtractReminders: true,
+		TranslateTargetLang:  "zh-CN",
 	}
+}
+
+func (s Settings) EffectiveCheckSeconds() int {
+	if s.CheckIntervalSeconds > 0 {
+		return s.CheckIntervalSeconds
+	}
+	if s.CheckIntervalMinutes > 0 {
+		return s.CheckIntervalMinutes * 60
+	}
+	return 0
 }
 
 func FormatDisplayDate(t time.Time, raw string) string {

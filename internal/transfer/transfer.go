@@ -93,6 +93,9 @@ func Export(st *store.Store, includePasswords, includeSettings bool) ([]byte, in
 	var settingsPtr *models.Settings
 	if includeSettings {
 		s := st.LoadSettings()
+		if !includePasswords {
+			s.TranslateAPIKey = ""
+		}
 		settingsPtr = &s
 	}
 	b := Bundle{

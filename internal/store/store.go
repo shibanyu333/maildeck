@@ -168,12 +168,15 @@ func (s *Store) LoadSettings() models.Settings {
 	if err != nil {
 		return def
 	}
-	var st models.Settings
+	st := def
 	if err := json.Unmarshal(data, &st); err != nil {
 		return def
 	}
 	if st.FetchLimit <= 0 {
 		st.FetchLimit = def.FetchLimit
+	}
+	if strings.TrimSpace(st.TranslateTargetLang) == "" {
+		st.TranslateTargetLang = def.TranslateTargetLang
 	}
 	return st
 }

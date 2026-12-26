@@ -19,9 +19,11 @@ import (
 )
 
 type Client struct {
-	conn net.Conn
-	br   *bufio.Reader
-	tag  int
+	conn           net.Conn
+	br             *bufio.Reader
+	tag            int
+	selectedFolder string
+	lastExists     int
 }
 
 type taggedResp struct {
@@ -264,6 +266,13 @@ func decodeModifiedUTF7(s string) string {
 }
 
 func (c *Client) selectFolder(folder string) (int, error) {
+	return c.selectFolderForce(folder, false)
+}
+
+func (c *Client) selectFolderForce(folder string, force bool) (int, error) {
+	if !force && c.selectedFolder == folder && c.selectedFolder != "" {
+		return c.lastExists, nil
+	}
 	tag := c.nextTag()
 	if err := c.send(fmt.Sprintf("%s SELECT %s\r\n", tag, quote(folder))); err != nil {
 		return 0, err
@@ -286,14 +295,42 @@ func (c *Client) selectFolder(folder string) (int, error) {
 			}
 		}
 	}
+	c.selectedFolder = folder
+	c.lastExists = exists
 	return exists, nil
+}
+
+func (c *Client) Noop() error {
+	tag := c.nextTag()
+	if err := c.send(tag + " NOOP\r\n"); err != nil {
+		return err
+	}
+	resp, err := c.readTagged(tag)
+	if err != nil {
+		return err
+	}
+	for _, line := range resp.lines {
+		if strings.HasSuffix(strings.ToUpper(line), " EXISTS") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				if n, err := strconv.Atoi(fields[1]); err == nil {
+					c.lastExists = n
+				}
+			}
+		}
+	}
+	if !strings.HasPrefix(strings.ToUpper(resp.status), tag+" OK") {
+		return fmt.Errorf("NOOP 失败：%s", resp.status)
+	}
+	return nil
 }
 
 func (c *Client) FetchRecent(acc models.Account, folder string, limit int) ([]models.MessageSummary, int, error) {
 	if limit <= 0 {
 		limit = 35
 	}
-	exists, err := c.selectFolder(folder)
+	// Always refresh SELECT when listing recent mail so EXISTS reflects newly arrived messages immediately.
+	exists, err := c.selectFolderForce(folder, true)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -510,13 +547,18 @@ func (c *Client) fetchHeaders(acc models.Account, folder string, seqs []int) ([]
 		})
 	}
 
+	// Sort strictly by IMAP UID descending (exact server arrival order) so messages never jump
+	// out of order due to sender timezone/clock skew or missing Date headers.
 	sort.Slice(msgs, func(i, j int) bool {
-		if msgs[i].UnixDate != msgs[j].UnixDate {
-			return msgs[i].UnixDate > msgs[j].UnixDate
+		ui, ei := strconv.Atoi(msgs[i].UID)
+		uj, ej := strconv.Atoi(msgs[j].UID)
+		if ei == nil && ej == nil && ui != uj {
+			return ui > uj
 		}
-		ui, _ := strconv.Atoi(msgs[i].UID)
-		uj, _ := strconv.Atoi(msgs[j].UID)
-		return ui > uj
+		if msgs[i].SequenceNumber != msgs[j].SequenceNumber {
+			return msgs[i].SequenceNumber > msgs[j].SequenceNumber
+		}
+		return msgs[i].UnixDate > msgs[j].UnixDate
 	})
 	return msgs, nil
 }
